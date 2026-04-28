@@ -1,0 +1,892 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>简易弹弹堂 - 2D回合制射击游戏</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            background: #1a1a2e;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            font-family: 'Microsoft YaHei', 'SimHei', sans-serif;
+            padding: 20px;
+        }
+        
+        #gameContainer {
+            position: relative;
+            border: 4px solid #16213e;
+            border-radius: 8px;
+            box-shadow: 0 0 30px rgba(0, 0, 0, 0.5);
+        }
+        
+        #gameCanvas {
+            display: block;
+            background: linear-gradient(to bottom, #87CEEB 0%, #E0F6FF 100%);
+            border-radius: 4px;
+        }
+        
+        #uiOverlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+        }
+        
+        #statusBar {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            right: 10px;
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            pointer-events: none;
+        }
+        
+        .playerInfo {
+            background: rgba(0, 0, 0, 0.7);
+            padding: 10px 15px;
+            border-radius: 8px;
+            color: white;
+            min-width: 180px;
+        }
+        
+        .playerInfo h3 {
+            margin-bottom: 5px;
+            font-size: 16px;
+        }
+        
+        .healthBarContainer {
+            width: 100%;
+            height: 12px;
+            background: #333;
+            border-radius: 6px;
+            overflow: hidden;
+            margin: 5px 0;
+        }
+        
+        .healthBar {
+            height: 100%;
+            background: linear-gradient(to right, #ff4b5c, #ff6b6b);
+            transition: width 0.3s ease;
+        }
+        
+        .healthText {
+            font-size: 12px;
+            text-align: right;
+        }
+        
+        #gameMessage {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0, 0, 0, 0.85);
+            color: white;
+            padding: 20px 40px;
+            border-radius: 10px;
+            font-size: 24px;
+            text-align: center;
+            display: none;
+            pointer-events: auto;
+        }
+        
+        #controls {
+            position: absolute;
+            bottom: 10px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0, 0, 0, 0.7);
+            padding: 10px 20px;
+            border-radius: 8px;
+            color: white;
+            text-align: center;
+            pointer-events: none;
+        }
+        
+        #controls p {
+            margin: 5px 0;
+            font-size: 14px;
+        }
+        
+        #powerBarContainer {
+            width: 200px;
+            height: 15px;
+            background: #333;
+            border-radius: 7px;
+            overflow: hidden;
+            margin: 10px auto;
+        }
+        
+        #powerBar {
+            height: 100%;
+            width: 0%;
+            background: linear-gradient(to right, #4ecdc4, #ff6b6b);
+            transition: width 0.05s linear;
+        }
+        
+        #aimingInfo {
+            position: absolute;
+            bottom: 80px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0, 0, 0, 0.7);
+            padding: 8px 15px;
+            border-radius: 8px;
+            color: white;
+            text-align: center;
+            font-size: 16px;
+            pointer-events: none;
+        }
+        
+        #turnIndicator {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0, 0, 0, 0.7);
+            padding: 10px 20px;
+            border-radius: 8px;
+            color: white;
+            font-size: 20px;
+            text-align: center;
+            opacity: 0;
+            transition: opacity 0.3s ease;
+            pointer-events: none;
+        }
+        
+        .btn {
+            background: #4ecdc4;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 5px;
+            font-size: 16px;
+            cursor: pointer;
+            margin-top: 15px;
+            pointer-events: auto;
+            transition: background 0.3s ease;
+        }
+        
+        .btn:hover {
+            background: #45b7aa;
+        }
+    </style>
+</head>
+<body>
+    <div id="gameContainer">
+        <canvas id="gameCanvas" width="800" height="500"></canvas>
+        <div id="uiOverlay">
+            <div id="statusBar">
+                <div class="playerInfo" id="player1Info">
+                    <h3>玩家1</h3>
+                    <div class="healthBarContainer">
+                        <div class="healthBar" id="player1Health" style="width: 100%;"></div>
+                    </div>
+                    <div class="healthText" id="player1HealthText">100/100</div>
+                </div>
+                <div class="playerInfo" id="player2Info">
+                    <h3>玩家2</h3>
+                    <div class="healthBarContainer">
+                        <div class="healthBar" id="player2Health" style="width: 100%;"></div>
+                    </div>
+                    <div class="healthText" id="player2HealthText">100/100</div>
+                </div>
+            </div>
+            
+            <div id="turnIndicator"></div>
+            
+            <div id="aimingInfo">
+                <span id="angleDisplay">角度: 45°</span> | 
+                <span id="powerDisplay">力度: 0</span>
+            </div>
+            
+            <div id="powerBarContainer">
+                <div id="powerBar"></div>
+            </div>
+            
+            <div id="controls">
+                <p>↑/↓ 调整角度 | 空格 蓄力发射</p>
+            </div>
+            
+            <div id="gameMessage">
+                <div id="messageText"></div>
+                <button class="btn" id="restartBtn" onclick="restartGame()">重新开始</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 获取Canvas和上下文
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        
+        // 游戏状态
+        const gameState = {
+            currentPlayer: 1, // 1表示玩家1，2表示玩家2
+            isCharging: false,
+            power: 0,
+            angle: 45, // 角度，0-90度
+            gameOver: false,
+            projectile: null,
+            players: [],
+            terrain: [],
+            explosion: null
+        };
+        
+        // 物理常量
+        const GRAVITY = 0.3; // 重力加速度
+        const POWER_SCALE = 0.15; // 力度缩放因子
+        const MAX_POWER = 100;
+        const MAX_ANGLE = 90;
+        const MIN_ANGLE = 0;
+        
+        // 玩家类
+        class Player {
+            constructor(id, x, y, color) {
+                this.id = id;
+                this.x = x;
+                this.y = y;
+                this.radius = 20;
+                this.color = color;
+                this.health = 100;
+                this.maxHealth = 100;
+            }
+            
+            // 绘制玩家
+            draw() {
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+                ctx.fillStyle = this.color;
+                ctx.fill();
+                ctx.strokeStyle = 'rgba(0, 0, 0, 0.5)';
+                ctx.lineWidth = 2;
+                ctx.stroke();
+                
+                // 绘制眼睛
+                ctx.beginPath();
+                ctx.arc(this.x - 6, this.y - 5, 4, 0, Math.PI * 2);
+                ctx.arc(this.x + 6, this.y - 5, 4, 0, Math.PI * 2);
+                ctx.fillStyle = 'white';
+                ctx.fill();
+                
+                ctx.beginPath();
+                ctx.arc(this.x - 6, this.y - 5, 2, 0, Math.PI * 2);
+                ctx.arc(this.x + 6, this.y - 5, 2, 0, Math.PI * 2);
+                ctx.fillStyle = 'black';
+                ctx.fill();
+                
+                // 绘制嘴巴
+                ctx.beginPath();
+                ctx.arc(this.x, this.y + 3, 6, 0, Math.PI);
+                ctx.strokeStyle = 'black';
+                ctx.lineWidth = 2;
+                ctx.stroke();
+            }
+            
+            // 受到伤害
+            takeDamage(damage) {
+                this.health -= damage;
+                if (this.health <= 0) {
+                    this.health = 0;
+                }
+                updateHealthUI();
+            }
+        }
+        
+        // 炮弹类
+        class Projectile {
+            constructor(x, y, velocityX, velocityY, shooterId) {
+                this.x = x;
+                this.y = y;
+                this.velocityX = velocityX;
+                this.velocityY = velocityY;
+                this.radius = 5;
+                this.trail = [];
+                this.shooterId = shooterId;
+            }
+            
+            // 更新位置
+            update() {
+                // 保存轨迹点
+                this.trail.push({ x: this.x, y: this.y });
+                if (this.trail.length > 50) {
+                    this.trail.shift();
+                }
+                
+                // 应用重力
+                this.velocityY += GRAVITY;
+                
+                // 更新位置
+                this.x += this.velocityX;
+                this.y += this.velocityY;
+            }
+            
+            // 绘制炮弹和轨迹
+            draw() {
+                // 绘制轨迹
+                ctx.beginPath();
+                for (let i = 0; i < this.trail.length; i++) {
+                    const point = this.trail[i];
+                    if (i === 0) {
+                        ctx.moveTo(point.x, point.y);
+                    } else {
+                        ctx.lineTo(point.x, point.y);
+                    }
+                }
+                ctx.strokeStyle = 'rgba(255, 165, 0, 0.5)';
+                ctx.lineWidth = 2;
+                ctx.stroke();
+                
+                // 绘制炮弹
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+                ctx.fillStyle = '#ff4b5c';
+                ctx.fill();
+                ctx.strokeStyle = 'rgba(0, 0, 0, 0.5)';
+                ctx.lineWidth = 2;
+                ctx.stroke();
+            }
+        }
+        
+        // 爆炸类
+        class Explosion {
+            constructor(x, y) {
+                this.x = x;
+                this.y = y;
+                this.radius = 0;
+                this.maxRadius = 40;
+                this.alpha = 1;
+                this.particles = [];
+                
+                // 创建粒子
+                for (let i = 0; i < 15; i++) {
+                    const angle = (Math.PI * 2 / 15) * i;
+                    const speed = 2 + Math.random() * 4;
+                    this.particles.push({
+                        x: x,
+                        y: y,
+                        velocityX: Math.cos(angle) * speed,
+                        velocityY: Math.sin(angle) * speed,
+                        radius: 3 + Math.random() * 3,
+                        alpha: 1
+                    });
+                }
+            }
+            
+            // 更新爆炸效果
+            update() {
+                this.radius += 2;
+                this.alpha -= 0.05;
+                
+                // 更新粒子
+                for (let i = this.particles.length - 1; i >= 0; i--) {
+                    const particle = this.particles[i];
+                    particle.x += particle.velocityX;
+                    particle.y += particle.velocityY;
+                    particle.velocityY += 0.1; // 粒子重力
+                    particle.alpha -= 0.03;
+                    
+                    if (particle.alpha <= 0) {
+                        this.particles.splice(i, 1);
+                    }
+                }
+            }
+            
+            // 绘制爆炸
+            draw() {
+                // 绘制爆炸光环
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+                ctx.fillStyle = `rgba(255, 165, 0, ${this.alpha * 0.5})`;
+                ctx.fill();
+                
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.radius * 0.7, 0, Math.PI * 2);
+                ctx.fillStyle = `rgba(255, 255, 0, ${this.alpha * 0.7})`;
+                ctx.fill();
+                
+                // 绘制粒子
+                for (const particle of this.particles) {
+                    ctx.beginPath();
+                    ctx.arc(particle.x, particle.y, particle.radius, 0, Math.PI * 2);
+                    ctx.fillStyle = `rgba(255, 100, 0, ${particle.alpha})`;
+                    ctx.fill();
+                }
+            }
+            
+            // 检查爆炸是否完成
+            isDone() {
+                return this.alpha <= 0 && this.particles.length === 0;
+            }
+        }
+        
+        // 生成地形
+        function generateTerrain() {
+            gameState.terrain = [];
+            
+            // 生成起伏的地形
+            const segments = 20;
+            const segmentWidth = canvas.width / segments;
+            
+            for (let i = 0; i <= segments; i++) {
+                const x = i * segmentWidth;
+                // 使用正弦函数生成起伏地形
+                const y = canvas.height - 100 - Math.sin(i * 0.8) * 30 - Math.sin(i * 1.5) * 20;
+                gameState.terrain.push({ x, y });
+            }
+        }
+        
+        // 绘制地形
+        function drawTerrain() {
+            ctx.beginPath();
+            ctx.moveTo(0, canvas.height);
+            
+            for (const point of gameState.terrain) {
+                ctx.lineTo(point.x, point.y);
+            }
+            
+            ctx.lineTo(canvas.width, canvas.height);
+            ctx.closePath();
+            
+            // 填充地形颜色
+            const gradient = ctx.createLinearGradient(0, canvas.height - 200, 0, canvas.height);
+            gradient.addColorStop(0, '#8B4513');
+            gradient.addColorStop(0.5, '#654321');
+            gradient.addColorStop(1, '#3d2914');
+            ctx.fillStyle = gradient;
+            ctx.fill();
+            
+            // 绘制草地顶部
+            ctx.beginPath();
+            ctx.moveTo(gameState.terrain[0].x, gameState.terrain[0].y);
+            for (const point of gameState.terrain) {
+                ctx.lineTo(point.x, point.y);
+            }
+            ctx.strokeStyle = '#228B22';
+            ctx.lineWidth = 4;
+            ctx.stroke();
+        }
+        
+        // 绘制背景
+        function drawBackground() {
+            // 天空渐变
+            const gradient = ctx.createLinearGradient(0, 0, 0, canvas.height);
+            gradient.addColorStop(0, '#87CEEB');
+            gradient.addColorStop(1, '#E0F6FF');
+            ctx.fillStyle = gradient;
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            
+            // 绘制太阳
+            ctx.beginPath();
+            ctx.arc(700, 80, 40, 0, Math.PI * 2);
+            const sunGradient = ctx.createRadialGradient(700, 80, 0, 700, 80, 40);
+            sunGradient.addColorStop(0, 'rgba(255, 255, 255, 1)');
+            sunGradient.addColorStop(0.7, 'rgba(255, 255, 200, 0.8)');
+            sunGradient.addColorStop(1, 'rgba(255, 200, 100, 0.5)');
+            ctx.fillStyle = sunGradient;
+            ctx.fill();
+            
+            // 绘制云朵
+            drawCloud(100, 60, 0.8);
+            drawCloud(300, 100, 1);
+            drawCloud(500, 50, 0.6);
+        }
+        
+        // 绘制云朵
+        function drawCloud(x, y, scale) {
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.scale(scale, scale);
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
+            
+            // 云朵由多个圆形组成
+            ctx.beginPath();
+            ctx.arc(0, 0, 25, 0, Math.PI * 2);
+            ctx.arc(25, -10, 30, 0, Math.PI * 2);
+            ctx.arc(50, 0, 25, 0, Math.PI * 2);
+            ctx.arc(25, 5, 20, 0, Math.PI * 2);
+            ctx.fill();
+            
+            ctx.restore();
+        }
+        
+        // 绘制瞄准线和预测轨迹
+        function drawAimLine() {
+            if (gameState.projectile || gameState.gameOver) return;
+            
+            const player = gameState.players[gameState.currentPlayer - 1];
+            const angleRad = gameState.angle * Math.PI / 180;
+            const power = gameState.power || 30; // 默认显示30力度的预测线
+            const velocityX = Math.cos(angleRad) * power * POWER_SCALE;
+            const velocityY = -Math.sin(angleRad) * power * POWER_SCALE;
+            
+            // 计算预测轨迹
+            let x = player.x;
+            let y = player.y;
+            let vx = velocityX;
+            let vy = velocityY;
+            
+            ctx.beginPath();
+            ctx.moveTo(x, y);
+            
+            for (let i = 0; i < 50; i++) {
+                x += vx;
+                y += vy;
+                vy += GRAVITY;
+                
+                if (y > canvas.height) break;
+                
+                // 每隔几个点绘制一个点
+                if (i % 2 === 0) {
+                    ctx.lineTo(x, y);
+                }
+            }
+            
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.5)';
+            ctx.lineWidth = 2;
+            ctx.setLineDash([5, 5]);
+            ctx.stroke();
+            ctx.setLineDash([]);
+        }
+        
+        // 发射炮弹
+        function fireProjectile() {
+            const player = gameState.players[gameState.currentPlayer - 1];
+            const angleRad = gameState.angle * Math.PI / 180;
+            const velocityX = Math.cos(angleRad) * gameState.power * POWER_SCALE;
+            const velocityY = -Math.sin(angleRad) * gameState.power * POWER_SCALE;
+            
+            // 创建炮弹
+            gameState.projectile = new Projectile(
+                player.x,
+                player.y - player.radius,
+                velocityX,
+                velocityY,
+                gameState.currentPlayer
+            );
+            
+            gameState.power = 0;
+            gameState.isCharging = false;
+            updatePowerUI();
+        }
+        
+        // 检查碰撞
+        function checkCollisions() {
+            const projectile = gameState.projectile;
+            if (!projectile) return;
+            
+            // 检查与玩家的碰撞
+            for (const player of gameState.players) {
+                if (player.id === projectile.shooterId) continue;
+                
+                const dx = projectile.x - player.x;
+                const dy = projectile.y - player.y;
+                const distance = Math.sqrt(dx * dx + dy * dy);
+                
+                if (distance < player.radius + projectile.radius) {
+                    // 命中玩家
+                    player.takeDamage(20);
+                    createExplosion(projectile.x, projectile.y);
+                    gameState.projectile = null;
+                    
+                    // 检查游戏结束
+                    checkGameOver();
+                    return;
+                }
+            }
+            
+            // 检查与地形的碰撞
+            // 简化：检查炮弹是否低于地形高度
+            for (let i = 0; i < gameState.terrain.length - 1; i++) {
+                const p1 = gameState.terrain[i];
+                const p2 = gameState.terrain[i + 1];
+                
+                if (projectile.x >= p1.x && projectile.x <= p2.x) {
+                    // 计算地形在该x位置的y值
+                    const t = (projectile.x - p1.x) / (p2.x - p1.x);
+                    const terrainY = p1.y + t * (p2.y - p1.y);
+                    
+                    if (projectile.y >= terrainY - projectile.radius) {
+                        // 命中地形
+                        createExplosion(projectile.x, projectile.y);
+                        gameState.projectile = null;
+                        return;
+                    }
+                }
+            }
+            
+            // 检查是否飞出屏幕
+            if (projectile.x < 0 || projectile.x > canvas.width || projectile.y > canvas.height) {
+                gameState.projectile = null;
+                // 切换回合
+                setTimeout(() => {
+                    if (!gameState.gameOver) {
+                        switchTurn();
+                    }
+                }, 500);
+            }
+        }
+        
+        // 创建爆炸效果
+        function createExplosion(x, y) {
+            gameState.explosion = new Explosion(x, y);
+        }
+        
+        // 切换回合
+        function switchTurn() {
+            if (gameState.gameOver) return;
+            
+            gameState.currentPlayer = gameState.currentPlayer === 1 ? 2 : 1;
+            gameState.angle = 45; // 重置角度
+            updateAngleUI();
+            showTurnIndicator();
+        }
+        
+        // 显示回合提示
+        function showTurnIndicator() {
+            const indicator = document.getElementById('turnIndicator');
+            indicator.textContent = `玩家${gameState.currentPlayer}的回合`;
+            indicator.style.opacity = '1';
+            
+            setTimeout(() => {
+                indicator.style.opacity = '0';
+            }, 1500);
+        }
+        
+        // 检查游戏结束
+        function checkGameOver() {
+            for (const player of gameState.players) {
+                if (player.health <= 0) {
+                    gameState.gameOver = true;
+                    const winner = player.id === 1 ? 2 : 1;
+                    showGameMessage(`玩家${winner}获胜！`);
+                    return;
+                }
+            }
+            
+            // 如果没有游戏结束，切换回合
+            setTimeout(() => {
+                if (!gameState.gameOver) {
+                    switchTurn();
+                }
+            }, 1000);
+        }
+        
+        // 显示游戏消息
+        function showGameMessage(message) {
+            const messageDiv = document.getElementById('gameMessage');
+            const messageText = document.getElementById('messageText');
+            messageText.textContent = message;
+            messageDiv.style.display = 'block';
+        }
+        
+        // 重新开始游戏
+        function restartGame() {
+            // 重置游戏状态
+            gameState.currentPlayer = 1;
+            gameState.isCharging = false;
+            gameState.power = 0;
+            gameState.angle = 45;
+            gameState.gameOver = false;
+            gameState.projectile = null;
+            gameState.explosion = null;
+            
+            // 重置玩家
+            gameState.players = [
+                new Player(1, 150, getTerrainY(150) - 20, '#4ecdc4'),
+                new Player(2, 650, getTerrainY(650) - 20, '#ff6b6b')
+            ];
+            
+            // 重新生成地形
+            generateTerrain();
+            
+            // 更新UI
+            updateHealthUI();
+            updateAngleUI();
+            updatePowerUI();
+            
+            // 隐藏游戏消息
+            document.getElementById('gameMessage').style.display = 'none';
+            
+            // 显示回合提示
+            showTurnIndicator();
+        }
+        
+        // 获取地形在特定x位置的y值
+        function getTerrainY(x) {
+            for (let i = 0; i < gameState.terrain.length - 1; i++) {
+                const p1 = gameState.terrain[i];
+                const p2 = gameState.terrain[i + 1];
+                
+                if (x >= p1.x && x <= p2.x) {
+                    const t = (x - p1.x) / (p2.x - p1.x);
+                    return p1.y + t * (p2.y - p1.y);
+                }
+            }
+            return canvas.height - 100;
+        }
+        
+        // 更新UI函数
+        function updateHealthUI() {
+            for (const player of gameState.players) {
+                const healthBar = document.getElementById(`player${player.id}Health`);
+                const healthText = document.getElementById(`player${player.id}HealthText`);
+                
+                const healthPercent = (player.health / player.maxHealth) * 100;
+                healthBar.style.width = `${healthPercent}%`;
+                healthText.textContent = `${player.health}/${player.maxHealth}`;
+            }
+        }
+        
+        function updateAngleUI() {
+            document.getElementById('angleDisplay').textContent = `角度: ${gameState.angle}°`;
+        }
+        
+        function updatePowerUI() {
+            document.getElementById('powerDisplay').textContent = `力度: ${gameState.power}`;
+            document.getElementById('powerBar').style.width = `${gameState.power}%`;
+        }
+        
+        // 游戏循环
+        function gameLoop() {
+            // 清空画布
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            // 绘制背景
+            drawBackground();
+            
+            // 绘制地形
+            drawTerrain();
+            
+            // 绘制玩家
+            for (const player of gameState.players) {
+                player.draw();
+            }
+            
+            // 绘制瞄准线
+            drawAimLine();
+            
+            // 更新和绘制炮弹
+            if (gameState.projectile) {
+                gameState.projectile.update();
+                gameState.projectile.draw();
+                checkCollisions();
+            }
+            
+            // 更新和绘制爆炸
+            if (gameState.explosion) {
+                gameState.explosion.update();
+                gameState.explosion.draw();
+                
+                if (gameState.explosion.isDone()) {
+                    gameState.explosion = null;
+                    // 爆炸结束后切换回合
+                    setTimeout(() => {
+                        if (!gameState.gameOver) {
+                            switchTurn();
+                        }
+                    }, 500);
+                }
+            }
+            
+            // 蓄力动画
+            if (gameState.isCharging && !gameState.projectile && !gameState.gameOver) {
+                gameState.power += 1;
+                if (gameState.power > MAX_POWER) {
+                    gameState.power = MAX_POWER;
+                }
+                updatePowerUI();
+            }
+            
+            // 继续游戏循环
+            requestAnimationFrame(gameLoop);
+        }
+        
+        // 键盘事件处理
+        function handleKeyDown(event) {
+            if (gameState.gameOver || gameState.projectile || gameState.explosion) return;
+            
+            switch (event.key) {
+                case 'ArrowUp':
+                    event.preventDefault();
+                    if (gameState.angle < MAX_ANGLE) {
+                        gameState.angle += 5;
+                        updateAngleUI();
+                    }
+                    break;
+                    
+                case 'ArrowDown':
+                    event.preventDefault();
+                    if (gameState.angle > MIN_ANGLE) {
+                        gameState.angle -= 5;
+                        updateAngleUI();
+                    }
+                    break;
+                    
+                case ' ':
+                    event.preventDefault();
+                    if (!gameState.isCharging) {
+                        gameState.isCharging = true;
+                    }
+                    break;
+            }
+        }
+        
+        function handleKeyUp(event) {
+            if (gameState.gameOver || gameState.projectile || gameState.explosion) return;
+            
+            switch (event.key) {
+                case ' ':
+                    event.preventDefault();
+                    if (gameState.isCharging) {
+                        fireProjectile();
+                    }
+                    break;
+            }
+        }
+        
+        // 初始化游戏
+        function initGame() {
+            // 生成地形
+            generateTerrain();
+            
+            // 创建玩家
+            gameState.players = [
+                new Player(1, 150, getTerrainY(150) - 20, '#4ecdc4'),
+                new Player(2, 650, getTerrainY(650) - 20, '#ff6b6b')
+            ];
+            
+            // 更新UI
+            updateHealthUI();
+            updateAngleUI();
+            updatePowerUI();
+            
+            // 绑定键盘事件
+            window.addEventListener('keydown', handleKeyDown);
+            window.addEventListener('keyup', handleKeyUp);
+            
+            // 显示回合提示
+            showTurnIndicator();
+            
+            // 启动游戏循环
+            gameLoop();
+        }
+        
+        // 启动游戏
+        initGame();
+    </script>
+</body>
+</html>
