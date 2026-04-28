@@ -218,7 +218,7 @@
             </div>
             
             <div id="controls">
-                <p>↑/↓ 调整角度 | 空格 蓄力发射</p>
+                <p>←/→ 移动 | ↑/↓ 调整角度 | 空格 蓄力发射</p>
             </div>
             
             <div id="gameMessage">
@@ -243,7 +243,9 @@
             projectile: null,
             players: [],
             terrain: [],
-            explosion: null
+            explosion: null,
+            isMovingLeft: false, // 跟踪是否正在向左移动
+            isMovingRight: false // 跟踪是否正在向右移动
         };
         
         // 物理常量
@@ -252,6 +254,7 @@
         const MAX_POWER = 100;
         const MAX_ANGLE = 90;
         const MIN_ANGLE = 0;
+        const MOVE_SPEED = 3; // 玩家移动速度
         
         // 玩家类
         class Player {
@@ -655,6 +658,10 @@
         function switchTurn() {
             if (gameState.gameOver) return;
             
+            // 重置移动状态
+            gameState.isMovingLeft = false;
+            gameState.isMovingRight = false;
+            
             gameState.currentPlayer = gameState.currentPlayer === 1 ? 2 : 1;
             gameState.angle = 45; // 重置角度
             updateAngleUI();
@@ -709,6 +716,8 @@
             gameState.gameOver = false;
             gameState.projectile = null;
             gameState.explosion = null;
+            gameState.isMovingLeft = false;
+            gameState.isMovingRight = false;
             
             // 重置玩家
             gameState.players = [
@@ -777,6 +786,37 @@
             // 绘制地形
             drawTerrain();
             
+            // 处理玩家移动
+            if (!gameState.gameOver && !gameState.projectile && !gameState.explosion) {
+                const currentPlayer = gameState.players[gameState.currentPlayer - 1];
+                let moved = false;
+                
+                // 向左移动
+                if (gameState.isMovingLeft) {
+                    const newX = currentPlayer.x - MOVE_SPEED;
+                    // 边界检测：左边边界
+                    if (newX > currentPlayer.radius) {
+                        currentPlayer.x = newX;
+                        moved = true;
+                    }
+                }
+                
+                // 向右移动
+                if (gameState.isMovingRight) {
+                    const newX = currentPlayer.x + MOVE_SPEED;
+                    // 边界检测：右边边界
+                    if (newX < canvas.width - currentPlayer.radius) {
+                        currentPlayer.x = newX;
+                        moved = true;
+                    }
+                }
+                
+                // 如果移动了，更新Y坐标以适应地形
+                if (moved) {
+                    currentPlayer.y = getTerrainY(currentPlayer.x) - currentPlayer.radius;
+                }
+            }
+            
             // 绘制玩家
             for (const player of gameState.players) {
                 player.draw();
@@ -842,6 +882,16 @@
                     }
                     break;
                     
+                case 'ArrowLeft':
+                    event.preventDefault();
+                    gameState.isMovingLeft = true;
+                    break;
+                    
+                case 'ArrowRight':
+                    event.preventDefault();
+                    gameState.isMovingRight = true;
+                    break;
+                    
                 case ' ':
                     event.preventDefault();
                     if (!gameState.isCharging) {
@@ -855,6 +905,16 @@
             if (gameState.gameOver || gameState.projectile || gameState.explosion) return;
             
             switch (event.key) {
+                case 'ArrowLeft':
+                    event.preventDefault();
+                    gameState.isMovingLeft = false;
+                    break;
+                    
+                case 'ArrowRight':
+                    event.preventDefault();
+                    gameState.isMovingRight = false;
+                    break;
+                    
                 case ' ':
                     event.preventDefault();
                     if (gameState.isCharging) {
