@@ -530,7 +530,10 @@
             const player = gameState.players[gameState.currentPlayer - 1];
             const angleRad = gameState.angle * Math.PI / 180;
             const power = gameState.power || 30; // 默认显示30力度的预测线
-            const velocityX = Math.cos(angleRad) * power * POWER_SCALE;
+            
+            // 根据玩家位置调整射击方向：玩家1向右，玩家2向左
+            const direction = gameState.currentPlayer === 1 ? 1 : -1;
+            const velocityX = direction * Math.cos(angleRad) * power * POWER_SCALE;
             const velocityY = -Math.sin(angleRad) * power * POWER_SCALE;
             
             // 计算预测轨迹
@@ -566,7 +569,10 @@
         function fireProjectile() {
             const player = gameState.players[gameState.currentPlayer - 1];
             const angleRad = gameState.angle * Math.PI / 180;
-            const velocityX = Math.cos(angleRad) * gameState.power * POWER_SCALE;
+            
+            // 根据玩家位置调整射击方向：玩家1向右，玩家2向左
+            const direction = gameState.currentPlayer === 1 ? 1 : -1;
+            const velocityX = direction * Math.cos(angleRad) * gameState.power * POWER_SCALE;
             const velocityY = -Math.sin(angleRad) * gameState.power * POWER_SCALE;
             
             // 创建炮弹
